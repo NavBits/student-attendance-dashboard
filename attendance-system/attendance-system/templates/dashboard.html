@@ -1,0 +1,29 @@
+{% extends "base.html" %}{% block title %}Dashboard{% endblock %}
+{% block body %}
+<h1>Class dashboard</h1>
+<div class="row"><label>Class<select id="cls">{% for c in classes %}<option value="{{ c.id }}">{{ c.name }}</option>{% endfor %}</select></label></div>
+<div class="stats">
+<div class="stat"><b id="avg">–</b><span>Class average</span></div>
+<div class="stat"><b id="risk">–</b><span>Students below 75%</span></div>
+<div class="stat"><b id="cnt">–</b><span>Students</span></div></div>
+<div class="grid2">
+<div class="panel"><h2>Monthly trend</h2><canvas id="trend"></canvas></div>
+<div class="panel"><h2>Attendance by student</h2><canvas id="bars"></canvas></div></div>
+<div class="panel"><table><thead><tr><th>Roll</th><th>Student</th><th>Attended</th><th>Percentage</th></tr></thead><tbody id="rows"></tbody></table></div>
+<script>
+let c1,c2; const $=id=>document.getElementById(id);
+async function load(){
+  const d=await (await fetch(`/api/analytics/class/${$('cls').value}`)).json();
+  $('avg').textContent=d.class_avg+'%'; $('risk').textContent=d.at_risk; $('cnt').textContent=d.students.length;
+  $('rows').innerHTML=d.students.map(s=>`<tr><td>${s.roll_no}</td><td>${s.name}</td><td>${s.attended}/${s.total}</td>
+   <td class="${s.pct<75?'low':''}">${s.pct}%</td></tr>`).join('');
+  c1&&c1.destroy(); c2&&c2.destroy();
+  c1=new Chart($('trend'),{type:'line',data:{labels:d.monthly.map(m=>m.month),datasets:[{label:'Attendance %',
+    data:d.monthly.map(m=>m.pct),borderColor:'#1f5f8b',tension:.3}]},options:{scales:{y:{min:0,max:100}}}});
+  c2=new Chart($('bars'),{type:'bar',data:{labels:d.students.map(s=>s.name),datasets:[{label:'Attendance %',
+    data:d.students.map(s=>s.pct),backgroundColor:d.students.map(s=>s.pct<75?'#b83b3b':'#2e7d5b')}]},
+    options:{scales:{y:{min:0,max:100}}}});
+}
+$('cls').onchange=load; load();
+</script>
+{% endblock %}

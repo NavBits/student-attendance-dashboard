@@ -1,0 +1,33 @@
+{% extends "base.html" %}{% block title %}Mark attendance{% endblock %}
+{% block body %}
+<h1>Mark attendance</h1>
+<div class="panel">
+<div class="row">
+<label>Class<select id="cls">{% for c in classes %}<option value="{{ c.id }}">{{ c.name }}</option>{% endfor %}</select></label>
+<label>Date<input type="date" id="day"></label>
+<button class="ghost" id="all">Mark all present</button>
+</div>
+<table><thead><tr><th>Roll</th><th>Student</th><th>Status</th></tr></thead><tbody id="rows"></tbody></table>
+<p><button id="save">Save attendance</button><span class="msg" id="msg"></span></p>
+</div>
+<script>
+const $=id=>document.getElementById(id), day=$('day');
+day.value=new Date().toISOString().slice(0,10);
+async function load(){
+  const r=await fetch(`/api/classes/${$('cls').value}/students?date=${day.value}`);
+  const list=await r.json();
+  $('rows').innerHTML=list.map(s=>`<tr data-id="${s.id}"><td>${s.roll_no}</td><td>${s.name}</td>
+  <td class="seg">${['present','late','absent'].map(v=>
+   `<label><input type="radio" name="s${s.id}" value="${v}" ${(s.status||'present')===v?'checked':''}>${v}</label>`).join('')}</td></tr>`).join('');
+}
+$('all').onclick=()=>document.querySelectorAll('input[value=present]').forEach(i=>i.checked=true);
+$('save').onclick=async()=>{
+  const records=[...document.querySelectorAll('#rows tr')].map(tr=>({student_id:+tr.dataset.id,
+    status:tr.querySelector('input:checked').value}));
+  const r=await fetch('/api/attendance',{method:'POST',headers:{'Content-Type':'application/json'},
+    body:JSON.stringify({class_id:+$('cls').value,date:day.value,records})});
+  const j=await r.json(); $('msg').textContent=r.ok?`Saved ${j.saved} records.`:j.error;
+};
+$('cls').onchange=day.onchange=load; load();
+</script>
+{% endblock %}
